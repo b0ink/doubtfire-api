@@ -77,13 +77,14 @@ class TaskCodeSubmissionTest < ActiveSupport::TestCase
 
     task = submit_and_generate_pdf(@project, td, 'long.py')
     reader = PDF::Reader.new(task.final_pdf_path)
-    assert reader.pages[1].text.include? "This file has additional line breaks applied"
+    assert_includes reader.pages[1].text, 'Preview truncated'
 
     # submit a normal file and ensure the notice is not included in the PDF
     task = submit_and_generate_pdf(@project, td, 'normal.py')
     path = task.zip_file_path_for_done_task
     reader = PDF::Reader.new(task.final_pdf_path)
-    assert_not reader.pages[1].text.include? "This file has additional line breaks applied"
+    assert_not_includes reader.pages[1].text, 'Preview truncated'
+    assert_not_includes reader.pages[1].text, 'Long lines have been wrapped'
 
     td.destroy
     assert_not File.exist? path

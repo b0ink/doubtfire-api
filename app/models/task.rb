@@ -1983,7 +1983,7 @@ class Task < ApplicationRecord
         logger.error "Error processing task #{log_details} - missing file #{file_req}"
         raise "File `#{file_req['name']}` missing from submission."
       else
-        result << { path: output_filename, type: file_req['type'], truncated: false }
+        result << { path: output_filename, type: file_req['type'] }
 
         idx += 1 # next file index
       end
@@ -2033,8 +2033,7 @@ class Task < ApplicationRecord
             logger.debug "Running QPDF on staged file #{staged_path} before rendering."
             FileHelper.qpdf(staged_path)
           elsif file[:type] == 'code'
-            FileHelper.ensure_utf8_code(staged_path, @is_retry)
-            file[:truncated] = FileHelper.line_wrap(staged_path) unless File.extname(file[:path]) == '.ipynb'
+            file[:code_preview] = FileHelper.prepare_code_preview(staged_path, force_ascii: @is_retry)
           end
         end
       end

@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require 'English'
 require 'zip'
 require 'tmpdir'
 require 'open3'
@@ -1148,42 +1147,33 @@ module FileHelper
     "#{task_submission_identifier_path(type, task)}/#{sanitized_path(timestamp.to_s)}"
   end
 
-  # Apply line wrapping to a given file, returns true when line wrapping is necessary.
-  # The default 160-character limit is about two lines in the rendered PDF.
-  # There is also a hard limit of 1000 characters, anything longer will be truncated to 1000 characters.
-  def line_wrap(path, width: 160)
-    hard_limit = 1000
-    dir = File.dirname(path)
-    basename = File.basename(path)
-    temp_file = Tempfile.new('truncated_file')
-    output = Tempfile.new('wrapped_file')
-    begin
-      logger.debug "Applying hard column width limit of #{hard_limit} to #{path}"
-      system("cut -c-#{hard_limit} #{path.shellescape} > #{temp_file.path}", exception: true)
-      logger.debug "Applying line wrapping on #{temp_file.path} to limit line width to #{width}"
-      system("fold --width #{width} #{temp_file.path} > #{output.path}", exception: true)
-      # compare input and output files, replace the output with a symlink if they are identical
-      system "diff #{path.shellescape} #{output.path} > /dev/null"
-      case $CHILD_STATUS.exitstatus
-      when 0
-        logger.debug "File #{path} does not contain lines longer than #{width}"
-        false
-      when 1
-        logger.debug "File #{path} contains lines longer than #{width}, line wrapping has been applied"
-        File.copy_stream(output.path, path.shellescape)
-        true
-      else
-        raise "Error comparing original and line-wrapped files!"
-      end
-    rescue => e
-      logger.error "Failed to apply line wrapping on #{path}. Rescued with error:\n\t#{e.message}"
+  CODE_PREVIEW_LINES = 1_000
+  CODE_LINE_CHARACTERS = 1_000
+
+  # Only modify the staged TeX input. Count wrapped lines too, so a file of
+  # very wide lines cannot expand into thousands of extra rows in minted.
+  def prepare_code_preview(path, force_ascii:)
+    ensure_utf8_code(path, force_ascii)
+    return if File.extname(path) == '.ipynb'
+
+    rows = []
+    truncated = false
+    wrapped = false
+    File.foreach(path, encoding: 'UTF-8', universal_newline: true) do |line|
+      line.chomp!
+      truncated ||= line.length > CODE_LINE_CHARACTERS
+      wrapped ||= line.length > 160
+      rows.concat(line.empty? ? [''] : line[0, CODE_LINE_CHARACTERS].scan(/.{1,160}/))
+      break if rows.size > CODE_PREVIEW_LINES
     end
-  ensure
-    temp_file.close
-    temp_file.unlink
-    output.close
-    output.unlink
+
+    truncated ||= rows.size > CODE_PREVIEW_LINES
+    return unless truncated || wrapped
+
+    File.open(path, 'w:UTF-8') { |output| output.puts(rows.first(CODE_PREVIEW_LINES)) }
+    truncated ? :truncated : :wrapped
   end
+
   # Export functions as module functions
   module_function :accept_file
   module_function :word_document?
@@ -1261,7 +1251,7 @@ module FileHelper
   module_function :task_submission_identifier_path_with_timestamp
   module_function :known_extension?
   module_function :pages_in_pdf
-  module_function :line_wrap
+  module_function :prepare_code_preview
   module_function :root_jplag_report_dir
   module_function :unit_jplag_report_dir
   module_function :task_jplag_report_dir

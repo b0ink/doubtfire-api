@@ -2,6 +2,42 @@ require 'test_helper'
 require 'tempfile'
 
 class LatexHelperTest < ActiveSupport::TestCase
+  def test_code_preview_limits_only_the_staged_copy_and_preserves_a_complete_last_line
+    source = Tempfile.new(['source', '.cpp'])
+    lines = (['// example'] * 999) + ['int visible;', 'int omitted;']
+    original = lines.join("\r\n")
+    source.write(original)
+    source.flush
+    renderer = Object.new.extend(LatexHelper)
+    work_id = "task-preview-#{SecureRandom.hex(8)}"
+    renderer.instance_variable_set(:@work_id, work_id)
+    staged = renderer.latex_host_path(renderer.stage_latex_file(source.path))
+
+    assert_equal :truncated, FileHelper.prepare_code_preview(staged, force_ascii: false)
+    assert_equal lines.first(1000), File.readlines(staged, chomp: true)
+    assert_equal original, File.binread(source.path)
+    assert_nil FileHelper.prepare_code_preview(staged, force_ascii: true)
+  ensure
+    source&.close!
+    FileUtils.rm_rf(Rails.root.join('tmp', 'rails-latex', work_id)) if work_id
+  end
+
+  def test_code_preview_counts_wrapped_rows_and_keeps_utf8_characters_intact
+    Tempfile.create(['preview', '.py']) do |file|
+      File.write(file.path, 'é' * 161)
+      assert_equal :wrapped, FileHelper.prepare_code_preview(file.path, force_ascii: false)
+      assert_equal ['é' * 160, 'é'], File.readlines(file.path, chomp: true)
+
+      File.write(file.path, (['x' * 161] * 501).join("\n"))
+      assert_equal :truncated, FileHelper.prepare_code_preview(file.path, force_ascii: false)
+      assert_equal 1000, File.readlines(file.path).size
+
+      File.write(file.path, 'a' * 1001)
+      assert_equal :truncated, FileHelper.prepare_code_preview(file.path, force_ascii: false)
+      assert_equal 'a' * 1000, File.read(file.path).delete("\n")
+    end
+  end
+
   def test_task_pdf_shows_the_truncation_notice_below_the_last_preview_page
     unit = FactoryBot.create(:unit, :single_student, task_count: 0)
     definition = FactoryBot.create(

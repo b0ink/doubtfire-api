@@ -1,0 +1,14 @@
+<% if preview %>
+\begin{tcolorbox}[colback=blue!5!white,colframe=blue!75!black]
+<% if preview == :truncated %>
+\textbf{Preview truncated.} This PDF shows up to <%= FileHelper::CODE_PREVIEW_LINES %> lines after wrapping and up to <%= FileHelper::CODE_LINE_CHARACTERS %> characters per source line.
+<% if portfolio %>
+Download the additional files to see the full source.
+<% else %>
+Open the file viewer in <%= lesc @doubtfire_product_name %> to see the full source.
+<% end %>
+<% else %>
+Long lines have been wrapped to fit this PDF.
+<% end %>
+\end{tcolorbox}
+<% end %>

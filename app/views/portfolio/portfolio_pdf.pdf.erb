@@ -227,7 +227,7 @@ end # if there are linked outcomes
          <% document_list.append(f[:latex_path]) unless @is_retry %>
     <% end %>
 
-    <%= render partial:"shared/file", locals: {idx: index + 1, count: additional_files.count, name: f[:name], file_name: @project.portfolio_tmp_file_path(f), latex_file_name: f[:latex_path], file_type: f[:kind], additional_files_url: @additional_files_url} %>
+    <%= render partial:"shared/file", locals: {idx: index + 1, count: additional_files.count, name: f[:name], file_name: @project.portfolio_tmp_file_path(f), latex_file_name: f[:latex_path], code_preview: f[:code_preview], file_type: f[:kind], additional_files_url: @additional_files_url} %>
   <% end %>
   \clearpage
   \fancyhead[L]{}

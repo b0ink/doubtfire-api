@@ -91,7 +91,9 @@ module PdfGeneration
 
             source_path = @project.portfolio_tmp_file_path(file)
             file[:latex_path] = stage_latex_file(source_path)
-            FileHelper.ensure_utf8_code(latex_host_path(file[:latex_path]), @is_retry) if file[:kind] == 'code'
+            if file[:kind] == 'code'
+              file[:code_preview] = FileHelper.prepare_code_preview(latex_host_path(file[:latex_path]), force_ascii: @is_retry)
+            end
           end
 
           @task_pdf_latex_paths = {}
